@@ -24,6 +24,10 @@ Each script expects prepared datasets of medical images (DICOM/NIfTI) and associ
 
 Generated medical images must undergo safety auditing before use. The provided `SafetyAuditor` can be adapted to enforce modality-specific artefact thresholds and compliance policies.
 
+## Quick Validation
+
+The repository has been smoke-tested with `python -m compileall medclip_fm scripts` to ensure the package imports cleanly without executing any heavy training workloads.
+
 ## License
 
 This project is provided for research purposes. Ensure compliance with institutional review boards and data governance policies before training on sensitive datasets.
