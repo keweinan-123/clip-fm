@@ -65,6 +65,33 @@ Each dataset ships with its own licensing and usage constraints; obtain approval
 
 > The CLIP-conditioned decoder and flow-matching scripts contain `NotImplementedError` placeholders for project-specific model wiring (e.g., loading a Med-CLIP encoder checkpoint or instantiating an SDXL U-Net). Replace these hooks before launching long runs.
 
+## Usage workflow
+
+Follow the steps below to exercise the entire stack from raw data through image synthesis. Each stage can be run independently, but running them sequentially ensures the downstream modules receive the checkpoints they expect.
+
+1. **Ingest & preprocess data** – Use the guidance in [Local setup](#local-setup) to place DICOM/NIfTI studies and paired reports on disk. Optionally run `medclip_fm/data/pipeline.py` helpers to build cached tensors and tokenize the reports with `medclip_fm.utils.text.tokenize_report`.
+2. **Train Med-CLIP** – Launch the contrastive pretraining script to produce text/image encoders:
+
+   ```bash
+   python scripts/train_medclip.py data/images reports.txt --total-steps 50000 --batch-size 64
+   ```
+
+   Store the resulting checkpoint path; later stages will import the saved encoders and projection heads.
+3. **Fit the flow-matching transformer** – Edit `scripts/train_flow_matching.py` so that `clip_embedding_fn` loads the Med-CLIP checkpoint from step 2 and returns image/text embeddings for each batch. Then train the velocity field:
+
+   ```bash
+   python scripts/train_flow_matching.py data/images reports.txt --total-steps 100000 --batch-size 16
+   ```
+
+4. **Fine-tune the decoder** – Update `scripts/train_decoder.py` to build your SDXL U-Net + VAE stack and feed it the embeddings emitted by the flow-matching transformer. Train the decoder to map semantic embeddings back to pixels:
+
+   ```bash
+   python scripts/train_decoder.py data/images reports.txt --total-steps 75000 --batch-size 8
+   ```
+
+5. **Generate images** – After all checkpoints are available, instantiate `DiffusionTransformer` and `CLIPConditionedDecoder` in an interactive session or a custom script. Sample a clinical report, run it through the tokenizer and Med-CLIP text encoder, integrate the learned velocity field to obtain a semantic embedding, and finally decode the embedding into an image tensor. See the trainer scripts for reference wiring and reuse the `medclip_fm.training` utilities for batching and logging.
+6. **Evaluate & audit** – Call `medclip_fm.evaluation.metrics.evaluate_batch` on generated samples versus a validation set and run them through `SafetyAuditor` to flag anomalies before sharing outputs.
+
 ### 1. Med-CLIP contrastive pretraining
 
 ```bash
