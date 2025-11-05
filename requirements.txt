@@ -1,0 +1,16 @@
+# Core deep learning
+torch>=2.1
+torchvision>=0.16
+
+# Text encoders
+transformers>=4.36
+
+# Medical imaging IO
+pydicom>=2.4
+nibabel>=5.1
+
+# Utilities
+numpy>=1.24
+
+# Demo datasets
+medmnist>=2.2
